@@ -119,6 +119,14 @@ export const gasSum = (gas: number[], currentGas: number | number[]): number[] =
     return gas;
 }
 
+export const smartMul = (gas: number | number[], factor: number): number | number[] => {
+    if(Array.isArray(gas)) {
+        return [gas[0] * factor, gas[1] * factor];
+    } else {
+        return gas * factor;
+    }
+}
+
 // coins can be either addresses or symbols
 export function _getCoinAddressesNoCheck(this: Curve, ...coins: string[] | string[][]): string[] {
     if (coins.length == 1 && Array.isArray(coins[0])) coins = coins[0];
@@ -301,8 +309,8 @@ export async function ensureAllowanceEstimateGas(this: Curve, coins: string[], a
             const contract = this.contracts[coinAddresses[i]].contract;
             const _approveAmount = isMax ? MAX_ALLOWANCE : _amounts[i];
             if (await _approveRequiresReset.call(this, contract, coinAddresses[i], spender, _allowance[i], _approveAmount, resettable)) {
-                const currentGas = smartNumber(await contract.approve.estimateGas(spender, parseUnits("0"), this.constantOptions));
-                gas = gasSum(gas, currentGas);
+                const resetGas = smartNumber(await contract.approve.estimateGas(spender, parseUnits("0"), this.constantOptions));
+                gas = gasSum(gas, smartMul(resetGas, 2));
             } else {
                 const currentGas = smartNumber(await contract.approve.estimateGas(spender, _approveAmount, this.constantOptions));
                 gas = gasSum(gas, currentGas);

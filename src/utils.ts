@@ -260,8 +260,10 @@ async function _approveRequiresReset(this: Curve, contract: Contract, coin: stri
     try {
         await contract.approve.staticCall(spender, _approveAmount, this.constantOptions);
         return false;
-    } catch {
-        return true;
+    } catch (e) {
+        if (ethers.isError(e, "CALL_EXCEPTION")) return true;
+        if (ethers.isError(e, "BAD_DATA")) return false;
+        throw e;
     }
 }
 

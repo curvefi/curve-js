@@ -155,15 +155,14 @@ export const _getPoolFilters = memoize(
 
 export const _getResettableApprovalTokens = memoize(
     async (network: INetworkName): Promise<Set<string>> => {
-        try {
-            const url = `https://prices.curve.finance/v1/tokens/${network}/resettable_approval`;
-            const response = await fetch(url, { headers: { accept: "application/json" } });
-            if (response.status !== 200) return new Set();
-            const { data } = await response.json() as { data: string[] };
-            return new Set((data ?? []).map((address) => address.toLowerCase()));
-        } catch {
-            return new Set();
+        const url = `https://prices.curve.finance/v1/tokens/${network}/resettable_approval`;
+        const response = await fetch(url, { headers: {"accept": "application/json"} });
+        if (response.status !== 200) {
+            throw Error(`Fetch error: ${response.status} ${response.statusText}`);
         }
+
+        const { data } = await response.json() as { data: string[] };
+        return new Set((data ?? []).map((address) => address.toLowerCase()));
     },
     {
         promise: true,

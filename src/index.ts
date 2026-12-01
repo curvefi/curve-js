@@ -280,7 +280,7 @@ export const createCurve = () => {
             fetchRecentlyDeployedPool: _curve.fetchRecentlyDeployedCryptoFactoryPool.bind(_curve),
             gaugeImplementation: (): string => _curve.getGaugeImplementation("factory-crypto"),
             estimateGas: {
-                deployPool: deployCryptoPoolEstimateGas,
+                deployPool: deployCryptoPoolEstimateGas.bind(_curve),
                 deployGauge: async (poolAddress: string): Promise<number> => deployGaugeEstimateGas.call(_curve,poolAddress, _curve.constants.ALIASES.crypto_factory),
                 deployGaugeSidechain: async (poolAddress: string, salt: string): Promise<number> => deployGaugeSidechainEstimateGas.call(_curve,poolAddress, salt),
                 deployGaugeMirror: async (chainId: number, salt: string): Promise<number> => deployGaugeMirrorEstimateGas.call(_curve,chainId, salt),
@@ -302,7 +302,7 @@ export const createCurve = () => {
             gaugeImplementation: (): string => _curve.getGaugeImplementation("factory-twocrypto"),
             getImplementations: (uiOnly?: boolean) => getTwoCryptoImplementations(_curve.chainId, uiOnly),
             estimateGas: {
-                deployPool: deployTwocryptoPoolEstimateGas, //
+                deployPool: deployTwocryptoPoolEstimateGas.bind(_curve),
                 deployGauge: async (poolAddress: string): Promise<number> => deployGaugeEstimateGas.call(_curve,poolAddress, _curve.constants.ALIASES.twocrypto_factory),
                 deployGaugeSidechain: async (poolAddress: string, salt: string): Promise<number> => deployGaugeSidechainEstimateGas.call(_curve,poolAddress, salt),
                 deployGaugeMirror: async (chainId: number, salt: string): Promise<number> => deployGaugeMirrorEstimateGas.call(_curve,chainId, salt),

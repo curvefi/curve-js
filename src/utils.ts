@@ -253,9 +253,9 @@ export async function hasAllowance(this: Curve, coins: string[], amounts: (numbe
     return _allowance.map((a, i) => a >= _amounts[i]).reduce((a, b) => a && b);
 }
 
-async function _approveRequiresReset(this: Curve, contract: Contract, coin: string, spender: string, _currentAllowance: bigint, _approveAmount: bigint, resettable: Set<string>): Promise<boolean> {
+async function _approveRequiresReset(this: Curve, contract: Contract, coin: string, spender: string, _currentAllowance: bigint, _approveAmount: bigint, resettable: Set<string> | void): Promise<boolean> {
     if (_currentAllowance === parseUnits("0")) return false;
-    if (resettable.has(coin.toLowerCase())) return true;
+    if (resettable?.has(coin.toLowerCase())) return true;
 
     try {
         await contract.approve.staticCall(spender, _approveAmount, this.constantOptions);
@@ -270,7 +270,7 @@ async function _approveRequiresReset(this: Curve, contract: Contract, coin: stri
 export async function _ensureAllowance(this: Curve, coins: string[], amounts: bigint[], spender: string, isMax = true): Promise<string[]> {
     const address = this.signerAddress;
     const allowance: bigint[] = await _getAllowance.call(this, coins, address, spender);
-    const resettable = await _getResettableApprovalTokens(this.constants.NETWORK_NAME);
+    const resettable = await _getResettableApprovalTokens(this.constants.NETWORK_NAME).catch(console.warn);
 
     const txHashes: string[] = []
     for (let i = 0; i < allowance.length; i++) {
@@ -303,7 +303,7 @@ export async function ensureAllowanceEstimateGas(this: Curve, coins: string[], a
     const _amounts = amounts.map((a, i) => parseUnits(a, decimals[i]));
     const address = this.signerAddress;
     const _allowance: bigint[] = await _getAllowance.call(this, coinAddresses, address, spender);
-    const resettable = await _getResettableApprovalTokens(this.constants.NETWORK_NAME);
+    const resettable = await _getResettableApprovalTokens(this.constants.NETWORK_NAME).catch(console.warn);
 
     let gas = [0,0];
     for (let i = 0; i < _allowance.length; i++) {

@@ -177,6 +177,7 @@ export class PoolTemplate extends CorePool {
 
         if (inflationRateBN.eq(0)) return [0, 0];
         if (futureWorkingSupplyBN !== null) workingSupplyBN = futureWorkingSupplyBN;
+        if (workingSupplyBN.eq(0)) return [0, 0];
 
         // If you added 1$ value of LP it would be 0.4$ of working LP. So your annual reward per 1$ in USD is:
         // (annual reward per working liquidity in $) * (0.4$ of working LP)

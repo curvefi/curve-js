@@ -303,7 +303,8 @@ export class StatsPool implements IStatsPool {
             const totalSupplyBN = toBN(_totalSupply as bigint);
             const inflationBN = toBN(rewardData.rate, rewardToken.decimals);
             const periodFinish = Number(curve.formatUnits(rewardData.period_finish, 0)) * 1000;
-            const baseApy = periodFinish > Date.now() ?
+            const isActive = periodFinish > Date.now() && stakedSupplyBN.gt(0) && Number(totalLiquidityUSD) > 0;
+            const baseApy = isActive ?
                 inflationBN.times(31536000).times(rewardRate).div(stakedSupplyBN).times(totalSupplyBN).div(Number(totalLiquidityUSD)) :
                 BN(0);
 

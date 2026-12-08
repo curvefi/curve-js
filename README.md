@@ -1869,6 +1869,35 @@ import curve from "@curvefi/api";
     // ]
 })()
 ```
+## Gauge deposit reward
+Reward-token deposits are made through `pool.gauge`. `deposit_reward_token` comes in two on-chain forms depending on the gauge implementation: a 2-argument `(token, amount)` form with a fixed 1-week period, and a 3-argument `(token, amount, epoch)` form that lets the caller choose the distribution period. Use `depositRewardPeriodSupported()` to check which one the gauge uses: when it returns `false`, the `epoch` argument is ignored and rewards stream over 1 week.
+```ts
+import curve from "@curvefi/api";
+
+(async () => {
+    await curve.init('JsonRpc', {}, { gasPrice: 0, maxFeePerGas: 0, maxPriorityFeePerGas: 0 });
+
+    const pool = curve.getPool('susd');
+
+    await pool.gauge.isDepositRewardAvailable();
+    // true
+
+    // Whether this gauge accepts a caller-chosen epoch (distribution period, in seconds)
+    await pool.gauge.depositRewardPeriodSupported();
+    // true
+
+    const rewardToken = "0xc011a73ee8576fb46f5e1c5751ca3b9fe0af2a6f"; // SNX
+    const amount = 1000;
+    const epoch = 7 * 86400; // ignored when depositRewardPeriodSupported() is false
+
+    await pool.gauge.depositRewardIsApproved(rewardToken, amount);
+    // false
+    await pool.gauge.depositRewardApprove(rewardToken, amount);
+    // ['0x...']
+    await pool.gauge.depositReward(rewardToken, amount, epoch);
+    // '0x...'
+})()
+```
 ## User balances, base profit and share
 ```ts
 (async () => {

@@ -1,3 +1,4 @@
+import {Contract} from "ethers";
 import {IDict} from '../../interfaces.js';
 import {type Curve} from "../../curve.js";
 import {
@@ -11,6 +12,31 @@ import {
     smartNumber,
 } from "../../utils.js";
 
+const DEPOSIT_REWARD_TOKEN_ABI_2 = [{
+    stateMutability: "nonpayable", type: "function", name: "deposit_reward_token",
+    inputs: [{ name: "_reward_token", type: "address" }, { name: "_amount", type: "uint256" }], outputs: [],
+}];
+const DEPOSIT_REWARD_TOKEN_ABI_3 = [{
+    stateMutability: "nonpayable", type: "function", name: "deposit_reward_token",
+    inputs: [{ name: "_reward_token", type: "address" }, { name: "_amount", type: "uint256" }, { name: "_epoch", type: "uint256" }], outputs: [],
+}];
+
+const REWARD_EPOCH_MIN_VERSION_L1: [number, number, number] = [6, 1, 0];
+const REWARD_EPOCH_MIN_VERSION_L2: [number, number, number] = [1, 0, 0];
+
+const _parseVersion = (version: string): [number, number, number] => {
+    const parts = version.trim().replace(/^v/i, "").split(".").map((x) => parseInt(x, 10));
+    return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
+};
+
+const _gte = (a: [number, number, number], b: [number, number, number]): boolean => {
+    for (let i = 0; i < 3; i++) {
+        if (a[i] > b[i]) return true;
+        if (a[i] < b[i]) return false;
+    }
+    return true;
+};
+
 export interface IGaugePool {
     address: string;
     poolName: string;
@@ -20,6 +46,7 @@ export interface IGaugePool {
     /* DEPOSIT REWARD */
     addReward(rewardToken: string, distributor: string): Promise<string>,
     isDepositRewardAvailable(): Promise<boolean>;
+    depositRewardPeriodSupported(): Promise<boolean>;
     depositRewardIsApproved(rewardToken: string, amount: number | string): Promise<boolean>
     depositReward(rewardToken: string, amount: string | number, epoch: string | number): Promise<string>
     depositRewardApprove(rewardToken: string, amount: number | string): Promise<string[]>
@@ -128,6 +155,13 @@ export class GaugePool implements IGaugePool {
         return version ? versionsWithDepositReward.includes(version) : Boolean(version);
     }
 
+    public async depositRewardPeriodSupported(): Promise<boolean> {
+        const version = await this.gaugeVersion();
+        if (!version) return false;
+        const threshold = this.curve.chainId === 1 ? REWARD_EPOCH_MIN_VERSION_L1 : REWARD_EPOCH_MIN_VERSION_L2;
+        return _gte(_parseVersion(version), threshold);
+    }
+
     public async depositRewardIsApproved(rewardToken: string, amount: number | string): Promise<boolean> {
         return await hasAllowance.call(this.curve, [rewardToken], [amount], this.curve.signerAddress, this.address);
     }
@@ -144,17 +178,20 @@ export class GaugePool implements IGaugePool {
         const curve = this.curve;
         if (!estimateGas) await ensureAllowance.call(curve, [rewardToken], [amount], this.address);
 
-        const contract = curve.contracts[this.address].contract;
+        const periodSupported = await this.depositRewardPeriodSupported();
+        const abi = periodSupported ? DEPOSIT_REWARD_TOKEN_ABI_3 : DEPOSIT_REWARD_TOKEN_ABI_2;
+        const contract = new Contract(this.address, abi, curve.signer || curve.provider);
 
         const decimals = (await getCoinsData.call(curve, rewardToken))[0].decimals;
 
         const _amount = parseUnits(amount, decimals);
+        const args = periodSupported ? [rewardToken, _amount, epoch] : [rewardToken, _amount];
 
-        const gas = await contract.deposit_reward_token.estimateGas(rewardToken, _amount, epoch, { ...curve.constantOptions });
+        const gas = await contract.deposit_reward_token.estimateGas(...args, { ...curve.constantOptions });
         if (estimateGas) return smartNumber(gas);
 
         const gasLimit = mulBy1_3(DIGas(gas));
-        return (await contract.deposit_reward_token(rewardToken, _amount, epoch, { ...curve.options, gasLimit})).hash;
+        return (await contract.deposit_reward_token(...args, { ...curve.options, gasLimit})).hash;
     }
 
     async depositRewardEstimateGas(rewardToken: string, amount: string | number, epoch: string | number): Promise<number | number[]> {

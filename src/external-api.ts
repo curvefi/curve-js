@@ -21,7 +21,7 @@ import {
 // implementationABIDict) but whose live pool data is NOT indexed by prices.curve.finance.
 // Their factory pools live in api2 instead, so we fetch from there while keeping them core
 // (static main/crypto pools + impl-ABI dict all keep working).
-const API2_BACKED_CORE_CHAINS: readonly INetworkName[] = ["avalanche"];
+const API2_BACKED_CORE_CHAINS: readonly INetworkName[] = ["avalanche", "x-layer", "celo"];
 
 const uncached_getPoolsFromApi = async (network: INetworkName, poolType: IPoolType, isLiteChain: boolean): Promise<IExtendedPoolDataFromApi> => {
     if (isLiteChain || API2_BACKED_CORE_CHAINS.includes(network)) return await getLitePoolsFromApi2(network, poolType);

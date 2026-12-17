@@ -21,6 +21,8 @@ const DEPOSIT_REWARD_TOKEN_ABI_3 = [{
     inputs: [{ name: "_reward_token", type: "address" }, { name: "_amount", type: "uint256" }, { name: "_epoch", type: "uint256" }], outputs: [],
 }];
 
+const ADD_REWARD_MIN_VERSION_L1: [number, number, number] = [6, 1, 0];
+const ADD_REWARD_MIN_VERSION_L2: [number, number, number] = [0, 2, 0];
 const REWARD_EPOCH_MIN_VERSION_L1: [number, number, number] = [6, 1, 0];
 const REWARD_EPOCH_MIN_VERSION_L2: [number, number, number] = [1, 0, 0];
 
@@ -149,10 +151,10 @@ export class GaugePool implements IGaugePool {
     }
 
     public async isDepositRewardAvailable(): Promise<boolean> {
-        const versionsWithDepositReward = ['v6.1.0']
-        const version = await this.gaugeVersion()
-
-        return version ? versionsWithDepositReward.includes(version) : Boolean(version);
+        const version = await this.gaugeVersion();
+        if (!version) return false;
+        const threshold = this.curve.chainId === 1 ? ADD_REWARD_MIN_VERSION_L1 : ADD_REWARD_MIN_VERSION_L2;
+        return _gte(_parseVersion(version), threshold);
     }
 
     public async depositRewardPeriodSupported(): Promise<boolean> {

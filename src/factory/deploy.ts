@@ -5,6 +5,7 @@ import {getPool} from "../pools/index.js";
 import {BN, DIGas, getPoolIdBySwapAddress, mulBy1_3, parseUnits, smartNumber} from '../utils.js';
 import CurveLpTokenV5ABI from "../constants/abis/curve_lp_token_v5.json" with {type: "json"};
 import Plain2ETHOracleABIABI from "../constants/abis/factory-v2/Plain2ETHOracle.json" with {type: "json"};
+import {hasTwoCryptoV31Blueprint} from "./common.js";
 import {TwoCryptoImplementation} from "../constants/twoCryptoImplementations.js";
 
 // ------- STABLE PLAIN POOLS -------
@@ -565,26 +566,48 @@ async function _deployTwocryptoPool(
     if (symbol.length > 10) throw Error("Max symbol length = 10");
     if (coins.length !== 2) throw Error("Invalid number of coins. Must be 2");
     if (coins[0] === coins[1]) throw Error("Coins must be different");
+
+    const isV31 = String(implementationIdx) === String(TwoCryptoImplementation.DEFAULT) &&
+        await hasTwoCryptoV31Blueprint.call(this);
+    const maxA = isV31 ? 40_000_000 : 4_000_000_000;
+    const minFee = isV31 ? 0.001 : 0.005;
+    const maxFee = isV31 ? 99.99999998 : 100;
+
     if (BN(A).lt(4000)) throw Error(`A must be >= 4000. Passed A = ${A}`);
-    if (BN(A).gt(4 * (10 ** 9))) throw Error(`A must be <= 4 * 10 ** 9. Passed A = ${A}`);
+    if (BN(A).gt(maxA)) throw Error(`A must be <= ${maxA}. Passed A = ${A}`);
     const MIN_GAMMA = BN((10 ** 10) / (10 ** 18));
     const MAX_GAMMA = BN(199 * (10 ** 15) / (10 ** 18));
     if (BN(gamma).lt(MIN_GAMMA)) throw Error(`gamma must be >= ${MIN_GAMMA}. Passed gamma = ${gamma}`);
     if (BN(gamma).gt(MAX_GAMMA)) throw Error(`gamma must be <= ${MAX_GAMMA}. Passed gamma = ${gamma}`);
-    if (BN(midFee).lt(0.005)) throw Error(`midFee must be >= 0.005. Passed midFee = ${midFee}`);
-    if (BN(midFee).gt(100)) throw Error(`midFee must be <= 100. Passed midFee = ${midFee}`);
+    if (BN(midFee).lt(minFee)) throw Error(`midFee must be >= ${minFee}. Passed midFee = ${midFee}`);
+    if (BN(midFee).gt(maxFee)) throw Error(`midFee must be <= ${maxFee}. Passed midFee = ${midFee}`);
     if (BN(outFee).lt(BN(midFee))) throw Error(`outFee must be >= midFee. Passed outFee = ${outFee} < midFee = ${midFee}`);
-    if (BN(outFee).gt(100)) throw Error(`outFee must be <= 100. Passed outFee = ${outFee}`);
-    if (BN(allowedExtraProfit).lt(0)) throw Error(`allowedExtraProfit must be >= 0. Passed allowedExtraProfit = ${allowedExtraProfit}`);
-    if (BN(allowedExtraProfit).gt(0.01)) throw Error(`allowedExtraProfit must be <= 0.01. Passed allowedExtraProfit = ${allowedExtraProfit}`);
-    if (BN(feeGamma).lt(0)) throw Error(`feeGamma must be >= 0. Passed feeGamma = ${feeGamma}`);
+    if (BN(outFee).gt(maxFee)) throw Error(`outFee must be <= ${maxFee}. Passed outFee = ${outFee}`);
     if (BN(feeGamma).gt(1)) throw Error(`feeGamma must be <= 1. Passed feeGamma = ${feeGamma}`);
-    if (BN(adjustmentStep).lt(0)) throw Error(`adjustmentStep must be >= 0. Passed adjustmentStep=${adjustmentStep}`);
     if (BN(adjustmentStep).gt(1)) throw Error(`adjustmentStep must be <= 1. Passed adjustmentStep=${adjustmentStep}`);
-    if (BN(maHalfTime).lt(0)) throw Error(`maHalfTime must be >= 0. Passed maHalfTime=${maHalfTime}`);
-    if (BN(maHalfTime).gt(604800)) throw Error(`maHalfTime must be <= 604800. Passed maHalfTime=${maHalfTime}`);
-    if (BN(initialPrice).lt(1e-12)) throw Error(`initialPrice must be >= 1e-12. Passed initialPrice=${initialPrice}`);
-    if (BN(initialPrice).gt(1e12)) throw Error(`initialPrice must be <= 1e12. Passed initialPrice=${initialPrice}`);
+
+    const _initialPrice = parseUnits(initialPrice);
+    if (isV31) {
+        // v3.1 uses the same factory slots for minimum and maximum adjustment steps.
+        if (BN(allowedExtraProfit).lt(0)) throw Error("Minimum adjustment step must be >= 0");
+        if (BN(allowedExtraProfit).gt(adjustmentStep)) throw Error("Minimum adjustment step must be <= maximum adjustment step");
+        if (BN(adjustmentStep).lt("1e-18")) throw Error("Maximum adjustment step must be >= 1e-18");
+        if (BN(feeGamma).lt("1e-18")) throw Error("feeGamma must be >= 1e-18");
+        // The caller already converts half-life to the factory's ma_exp_time.
+        if (maHalfTime < 87 || maHalfTime > 872541) throw Error("ma_exp_time must be between 87 and 872541 seconds");
+        if (_initialPrice <= BigInt(1_000_000) || _initialPrice >= parseUnits("1e12")) {
+            throw Error("initialPrice must be > 1e-12 and < 1e12 after scaling");
+        }
+    } else {
+        if (BN(allowedExtraProfit).lt(0)) throw Error(`allowedExtraProfit must be >= 0. Passed allowedExtraProfit = ${allowedExtraProfit}`);
+        if (BN(allowedExtraProfit).gt(0.01)) throw Error(`allowedExtraProfit must be <= 0.01. Passed allowedExtraProfit = ${allowedExtraProfit}`);
+        if (BN(feeGamma).lt(0)) throw Error(`feeGamma must be >= 0. Passed feeGamma = ${feeGamma}`);
+        if (BN(adjustmentStep).lt(0)) throw Error(`adjustmentStep must be >= 0. Passed adjustmentStep=${adjustmentStep}`);
+        if (BN(maHalfTime).lt(0)) throw Error(`maHalfTime must be >= 0. Passed maHalfTime=${maHalfTime}`);
+        if (BN(maHalfTime).gt(604800)) throw Error(`maHalfTime must be <= 604800. Passed maHalfTime=${maHalfTime}`);
+        if (BN(initialPrice).lt(1e-12)) throw Error(`initialPrice must be >= 1e-12. Passed initialPrice=${initialPrice}`);
+        if (BN(initialPrice).gt(1e12)) throw Error(`initialPrice must be <= 1e12. Passed initialPrice=${initialPrice}`);
+    }
 
     const _A = parseUnits(A, 0);
     const _gamma = parseUnits(gamma);
@@ -594,7 +617,6 @@ async function _deployTwocryptoPool(
     const _feeGamma = parseUnits(feeGamma);
     const _adjustmentStep = parseUnits(adjustmentStep);
     const _maHalfTime = parseUnits(maHalfTime, 0);
-    const _initialPrice = parseUnits(initialPrice);
     const contract = this.contracts[this.constants.ALIASES.twocrypto_factory].contract;
 
     const gas = await contract.deploy_pool.estimateGas(

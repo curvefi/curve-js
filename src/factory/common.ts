@@ -28,3 +28,11 @@ export async function getLastFactoryPoolIndex(this: Curve, factoryAddress: strin
     const poolCount = Number(this.formatUnits(await factoryContract.pool_count(this.constantOptions), 0));
     return poolCount === 0 ? 0 : poolCount - 1;
 }
+
+// Temporary while factories migrate index 0 at different times. Once all use the new
+// blueprint, remove this helper and keep only the DEFAULT index check in deploy.ts.
+export async function hasTwoCryptoV31Blueprint(this: Curve): Promise<boolean> {
+    const factory = this.contracts[this.constants.ALIASES.twocrypto_factory].contract;
+    const blueprint = await factory.pool_implementations(0, this.constantOptions);
+    return blueprint.toLowerCase() === "0xc3004a797bc575c996119877aab4e53592800a60";
+}

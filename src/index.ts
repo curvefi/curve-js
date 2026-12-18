@@ -128,6 +128,7 @@ import {
     deployTwocryptoPoolEstimateGas,
     getDeployedTwocryptoPoolAddress,
 } from './factory/deploy.js';
+import { hasTwoCryptoV31Blueprint } from './factory/common.js';
 import { getTwoCryptoImplementations } from './constants/twoCryptoImplementations.js';
 import {
     crvSupplyStats,
@@ -209,6 +210,7 @@ export const createCurve = () => {
         getPoolVolumes: getPoolVolumes.bind(_curve),
         hasDepositAndStake: hasDepositAndStake.bind(_curve),
         hasRouter: hasRouter.bind(_curve),
+        hasTwoCryptoV31Blueprint: hasTwoCryptoV31Blueprint.bind(_curve),
         getCurveLiteNetworks: getCurveLiteNetworks.bind(_curve),
         getNetworkConstants: _curve.getNetworkConstants.bind(_curve),
         getIsLiteChain: _curve.getIsLiteChain.bind(_curve),

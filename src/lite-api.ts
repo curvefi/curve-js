@@ -191,10 +191,10 @@ export const getLitePoolsFromApi2 = async (network: INetworkName, poolType: IPoo
 
 export const getLiteDeploymentFromApi2 = async (chainId: number): Promise<any> => {
     const response = await fetch(`${API2}/get_deployment/${chainId}`);
-    const { data } = await response.json() ?? {};
-    if (response.status !== 200 || !data) {
-        console.error('Failed to fetch network data:', response.status, data);
-        return null;
+    if (response.status !== 200) {
+        throw new Error(`Failed to fetch deployment for chain ${chainId}: HTTP ${response.status}`);
     }
+    const { data } = await response.json() ?? {};
+    if (!data) throw new Error(`Missing deployment data for chain ${chainId}`);
     return data;
 };

@@ -208,8 +208,6 @@ export const _getLiteNetworksData = memoize(
     async (chainId: number): Promise<any> => {
         try {
             const data = await getLiteDeploymentFromApi2(chainId);
-            if (!data) return null;
-
             const { config, contracts } = data;
 
             const network_name = config.network_name || 'Unknown Network';
@@ -249,12 +247,12 @@ export const _getLiteNetworksData = memoize(
                 },
             };
         } catch (error) {
-            console.error('Error fetching network data:', error);
-            return null;
+            // memoizee's promise mode waits until the next tick, which can miss an immediate retry.
+            _getLiteNetworksData.delete(chainId);
+            throw error;
         }
     },
     {
-        promise: true,
         maxAge: 5 * 60 * 1000, // 5 minutes
     }
 );

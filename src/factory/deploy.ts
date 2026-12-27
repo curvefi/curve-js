@@ -963,19 +963,25 @@ export async function deployGaugeMirrorEstimateGas(this: Curve, chainId: number,
 
 export async function deployGaugeMirror(this: Curve, chainId: number, salt: string): Promise<ethers.ContractTransactionResponse> { return await _deployGaugeMirror.call(this, chainId, salt, false) as ethers.ContractTransactionResponse; }
 
-export async function getDeployedGaugeAddress(this: Curve, tx: ethers.ContractTransactionResponse): Promise<string> {
+async function gaugeAddressFromEvent(this: Curve, tx: ethers.ContractTransactionResponse, eventName: string): Promise<string> {
     const txInfo = await tx.wait();
-    if (!txInfo) throw Error("Can't get tx info");
-    const log = txInfo.logs[0] as EventLog;
-    return log.args[log.args.length - 1].toLowerCase();
+    const factory = tx.to?.toLowerCase();
+    if (!txInfo || !factory) throw Error("Can't get tx info");
+    const contract = this.contracts[factory].contract;
+    const event = contract.getEvent(eventName).fragment;
+    const log = txInfo.logs.find((l) => l.address.toLowerCase() === factory && l.topics.includes(event.topicHash));
+    if (!log) throw Error(`Missing ${eventName} event from ${factory}`);
+    const args = contract.interface.decodeEventLog(event, log.data, log.topics);
+    return (args.gauge ?? args._gauge).toLowerCase();
+}
+
+export async function getDeployedGaugeAddress(this: Curve, tx: ethers.ContractTransactionResponse): Promise<string> {
+    return gaugeAddressFromEvent.call(this, tx, this.chainId === 1 ? "LiquidityGaugeDeployed" : "DeployedGauge");
 }
 
 export async function getDeployedGaugeMirrorAddressByTx(this: Curve, tx: ethers.ContractTransactionResponse): Promise<string> {
     if(this.chainId !== 1) throw Error("There is no getDeployedGaugeMirrorAddressByTx method on sidechain network");
-    const txInfo = await tx.wait();
-    if (!txInfo) throw Error("Can't get tx info");
-    const log = txInfo.logs[1] as EventLog;
-    return log.args[log.args.length - 1].toLowerCase();
+    return gaugeAddressFromEvent.call(this, tx, "DeployedGauge");
 }
 
 export async function getDeployedGaugeMirrorAddress(this: Curve, chainId: number): Promise<string> {

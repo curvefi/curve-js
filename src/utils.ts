@@ -925,35 +925,40 @@ export function log(fnName: string, ...args: unknown[]): void {
     }
 }
 
-export function runWorker<In extends { type: string }, Out>(workerFn: () => ((val: In) => Out) | undefined, inputData: In, timeout = 30000): Promise<Out> {
+export async function runWorker<In extends { type: string }, Out>(workerFn: () => ((val: In) => Out) | undefined, inputData: In, timeout = 30000): Promise<Out> {
     if (typeof Worker === 'undefined') {
         // in nodejs run worker in main thread
-        return Promise.resolve(workerFn()!(inputData));
+        return workerFn()!(inputData);
     }
 
     const code = `${workerFn.toString()}; ${workerFn.name}();`;
     const blob = new Blob([code], { type: 'application/javascript' });
     const blobUrl = URL.createObjectURL(blob);
-    const worker = new Worker(blobUrl, {type: 'module'});
-    return new Promise<Out>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('Timeout')), timeout);
-        worker.onerror = (e) => {
-            clearTimeout(timer);
-            console.error(workerFn.name, inputData, e);
-            reject(e);
-        };
-        worker.onmessage = (e) => {
-            const {type, result} = e.data;
-            if (type === inputData.type) {
-                clearTimeout(timer);
-                resolve(result);
-                // console.log(code, inputData, result, start - Date.now());
-            }
-        };
-        worker.postMessage(inputData);
-    }).finally(() => {
-        worker.terminate();
-    });
+    let worker: Worker | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        const instance = new Worker(blobUrl, {type: 'module'});
+        worker = instance;
+
+        return await new Promise<Out>((resolve, reject) => {
+            timer = setTimeout(() => reject(new Error('Timeout')), timeout);
+            instance.onerror = (e) => {
+                console.error(workerFn.name, inputData, e);
+                reject(e);
+            };
+            instance.onmessage = (e) => {
+                const {type, result} = e.data;
+                if (type === inputData.type) {
+                    resolve(result);
+                }
+            };
+            instance.postMessage(inputData);
+        });
+    } finally {
+        clearTimeout(timer);
+        worker?.terminate();
+        URL.revokeObjectURL(blobUrl);
+    }
 }
 
 export const PERIODS = {

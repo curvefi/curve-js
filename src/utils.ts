@@ -847,7 +847,8 @@ export async function getCoinsData(this: Curve, ...coins: string[] | string[][])
     const _response = await this.multicallProvider.all(contractCalls);
 
     if (ethIndex !== -1) {
-        _response.splice(ethIndex * 2, 0, ...['Ethereum', 'ETH', 18]);
+        // Each coin has 3 entries: name, symbol and decimals
+        _response.splice(ethIndex * 3, 0, ...['Ethereum', 'ETH', 18]);
     }
 
     const res: {name: string, symbol: string, decimals: number}[]  = [];
